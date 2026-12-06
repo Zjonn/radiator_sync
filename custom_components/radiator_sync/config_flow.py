@@ -180,9 +180,9 @@ class RadiatorSyncOptionsFlow(config_entries.OptionsFlow):
                 vol.Optional(CONF_SENSOR_HUM): selector.EntitySelector(
                     selector.EntitySelectorConfig(domain="sensor")
                 ),
-                vol.Optional(
-                    CONF_HYSTERESIS, default=DEFAULT_HYSTERESIS
-                ): vol.Coerce(float),  # type: ignore
+                vol.Optional(CONF_HYSTERESIS, default=DEFAULT_HYSTERESIS): vol.Coerce(  # type: ignore
+                    float
+                ),
             }
         )
         schema = self.add_suggested_values_to_schema(

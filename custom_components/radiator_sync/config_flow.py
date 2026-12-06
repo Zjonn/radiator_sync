@@ -165,35 +165,28 @@ class RadiatorSyncOptionsFlow(config_entries.OptionsFlow):
         return self.async_show_form(step_id="edit_room", data_schema=schema)
 
     def _edit_room_form(self, room):
-        def _get_default(key, default_val: Any = vol.UNDEFINED):
-            val = room.get(key)
-            if val is None:
-                return default_val
-            return val
-
+        # Use suggested values instead of defaults so that optional fields can
+        # be cleared: with default=, voluptuous re-inserts the old value when
+        # the frontend omits a cleared key.
         schema = vol.Schema(
             {
-                vol.Required(CONF_NAME, default=_get_default(CONF_NAME)): str,
-                vol.Optional(
-                    CONF_ROOM_CLIMATE, default=_get_default(CONF_ROOM_CLIMATE)
-                ): selector.EntitySelector(
+                vol.Required(CONF_NAME): str,
+                vol.Optional(CONF_ROOM_CLIMATE): selector.EntitySelector(
                     selector.EntitySelectorConfig(domain="climate")
                 ),
-                vol.Required(
-                    CONF_SENSOR_TEMP, default=_get_default(CONF_SENSOR_TEMP)
-                ): selector.EntitySelector(
+                vol.Required(CONF_SENSOR_TEMP): selector.EntitySelector(
                     selector.EntitySelectorConfig(domain="sensor")
                 ),
-                vol.Optional(
-                    CONF_SENSOR_HUM, default=_get_default(CONF_SENSOR_HUM)
-                ): selector.EntitySelector(
+                vol.Optional(CONF_SENSOR_HUM): selector.EntitySelector(
                     selector.EntitySelectorConfig(domain="sensor")
                 ),
-                vol.Optional(
-                    CONF_HYSTERESIS,
-                    default=_get_default(CONF_HYSTERESIS, DEFAULT_HYSTERESIS),
-                ): vol.Coerce(float),
+                vol.Optional(CONF_HYSTERESIS, default=DEFAULT_HYSTERESIS): vol.Coerce(  # type: ignore
+                    float
+                ),
             }
+        )
+        schema = self.add_suggested_values_to_schema(
+            schema, {k: v for k, v in room.items() if v is not None}
         )
 
         return self.async_show_form(step_id="edit_room_apply", data_schema=schema)
@@ -208,8 +201,15 @@ class RadiatorSyncOptionsFlow(config_entries.OptionsFlow):
         if new_name != self.room_name and new_name in self.rooms:
             return self._edit_room_form(old_room)
 
+        # Drop clearable optional fields so a cleared field isn't inherited
+        # from the old config (the frontend omits cleared keys entirely).
+        kept = {
+            k: v
+            for k, v in old_room.items()
+            if k not in (CONF_ROOM_CLIMATE, CONF_SENSOR_HUM)
+        }
         self.rooms.pop(self.room_name)
-        self.rooms[new_name] = {**old_room, **user_input}
+        self.rooms[new_name] = {**kept, **user_input}
         return await self._save_and_restart_options()
 
     # ---------- REMOVE ROOM ----------

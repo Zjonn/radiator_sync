@@ -46,6 +46,7 @@ class RadiatorStateManager:
         self._is_heating = False
         self._current_temp: Optional[float] = None
         self._target_temp: Optional[float] = 21.0
+        self._target_restored = False
         self._current_humidity: Optional[float] = None
         self._climate_min_temp = None
         self._climate_max_temp = None
@@ -91,6 +92,7 @@ class RadiatorStateManager:
         """Load state from persistence."""
         if "target_temp" in state:
             self._target_temp = state["target_temp"]
+            self._target_restored = state["target_temp"] is not None
         if "active_preset" in state:
             self._active_preset = state["active_preset"]
 
@@ -292,7 +294,10 @@ class RadiatorStateManager:
                         f"Radiator '{self.room_name}': invalid temperature state: {cl_state.state}: {e}"
                     )
 
-        if self.climate_target:
+        # Seed target from the linked thermostat only on first run. Once we
+        # have a persisted target, the thermostat's setpoint is the min/max we
+        # drive it to, not the user's target, so it must not override it.
+        if self.climate_target and not self._target_restored:
             st = self.coordinator.hass.states.get(self.climate_target)
             if st and "temperature" in st.attributes:
                 self._target_temp = st.attributes["temperature"]
